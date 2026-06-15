@@ -447,6 +447,47 @@ Most people will only need `info.item`, `info.x1` and `info.y1`. `info.x2` and `
 of a shoot", for example. `info.ti1` and `info.ti2` give an idea about the distance to the origin, so they can be used for things like
 calculating the intensity of a shooting that becomes weaker with distance.
 
+### Querying with a segment (first hit only)
+
+``` lua
+local hit = world:querySegmentFirstHit(x1,y1,x2,y2,filter)
+```
+Returns only the *nearest* item hit by the segment, along with its intersection coordinates. Returns `nil` if nothing is hit.
+
+This is a convenience method for the common case where you only care about the first thing a ray or bullet hits — mouse picking, hitscan weapons,
+line-of-sight checks, etc. It avoids the overhead of building a full result list and forces you to deal with only one result.
+
+* `x1,y1,x2,y2` are the start and end coordinates of the segment, same as in `world:querySegment`.
+* `filter` is an optional function with the same signature and behavior as in `world:querySegment` — `filter(item)` returning `false` or `nil`
+  excludes that item. The filter is applied *before* selecting the nearest hit, so filtered-out items are never considered.
+* `hit` is either `nil` (nothing was hit) or a table with the following fields:
+  * `hit.item` — the nearest item intersected by the segment.
+  * `hit.x1, hit.y1` — coordinates where the segment enters the item's rect.
+  * `hit.x2, hit.y2` — coordinates where the segment exits the item's rect.
+  * `hit.ti1, hit.ti2` — parameters between 0 and 1 indicating how far along the segment the entry and exit occur.
+
+**When to use which segment query:**
+
+| Method | Returns | Use case |
+|---|---|---|
+| `querySegment` | list of items | you only need the items, not the coordinates |
+| `querySegmentWithCoords` | list of items + coords | you need every hit with entry/exit points (e.g. rendering a laser through glass) |
+| `querySegmentFirstHit` | single nearest hit + coords | you only care about the first thing hit (e.g. hitscan weapon, mouse pick) |
+
+Example:
+
+```lua
+local hit = world:querySegmentFirstHit(player.x, player.y, targetX, targetY, function(item)
+  return item ~= player
+end)
+
+if hit then
+  print("hit " .. tostring(hit.item) .. " at " .. hit.x1 .. "," .. hit.y1)
+else
+  print("nothing in the way")
+end
+```
+
 
 ## Advanced API
 
