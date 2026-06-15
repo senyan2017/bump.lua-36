@@ -610,6 +610,26 @@ function World:querySegmentWithCoords(x1, y1, x2, y2, filter)
   return itemInfo, len
 end
 
+function World:querySegmentFirstHit(x1, y1, x2, y2, filter)
+  local itemInfo, len = getInfoAboutItemsTouchedBySegment(self, x1, y1, x2, y2, filter)
+  if len == 0 then
+    return nil
+  end
+  local info  = itemInfo[1]
+  local ti1   = info.ti1
+  local ti2   = info.ti2
+  local dx, dy = x2-x1, y2-y1
+  return {
+    item = info.item,
+    ti1  = ti1,
+    ti2  = ti2,
+    x1   = x1 + dx * ti1,
+    y1   = y1 + dy * ti1,
+    x2   = x1 + dx * ti2,
+    y2   = y1 + dy * ti2,
+  }
+end
+
 
 --- Main methods
 
