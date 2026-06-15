@@ -436,7 +436,7 @@ where a bullet hits a wall). If you don't need the actual points of contact betw
 `world:querySegment`, since it's faster.
 
 * `x1,y1,x2,y2,filter` same as in `world:querySegment`.
-* `itemInfo` is a list of tables. Each element in the table has the following elements: `item`, `x1`, `y1`, `x2`, `y2`, `t0` and `t1`.
+* `itemInfo` is a list of tables. Each element in the table has the following elements: `item`, `x1`, `y1`, `x2`, `y2`, `ti1` and `ti2`.
   * `info.item` is the item being intersected by the segment.
   * `info.x1,info.y1` are the coordinates of the first intersection between `item` and the segment.
   * `info.x2,info.y2` are the coordinates of the second intersection between `item` and the segment.

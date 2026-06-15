@@ -401,7 +401,23 @@ local function getCellsTouchedBySegment(self, x1,y1,x2,y2)
   return cells, cellsLen
 end
 
-local function getInfoAboutItemsTouchedBySegment(self, x1,y1, x2,y2, filter)
+-- Shared query helper: iterate candidate items in a cell rect region,
+-- apply filter + a geometric inclusion test, and collect matching items.
+local function queryItems(self, cl,ct,cw,ch, filter, shouldInclude)
+  local dictItemsInCellRect = getDictItemsInCellRect(self, cl,ct,cw,ch)
+  local items, len = {}, 0
+  for item,_ in pairs(dictItemsInCellRect) do
+    if (not filter or filter(item)) and shouldInclude(item) then
+      len = len + 1
+      items[len] = item
+    end
+  end
+  return items, len
+end
+
+-- Shared segment query core: find all items whose rects intersect a segment,
+-- returning raw intersection info (item, ti1, ti2, weight) sorted by weight.
+local function getSegmentIntersections(self, x1,y1,x2,y2, filter)
   local cells, len = getCellsTouchedBySegment(self, x1,y1,x2,y2)
   local cell, rect, l,t,w,h, ti1,ti2, tii0,tii1
   local visited, itemInfo, itemInfoLen = {},{},0
@@ -409,10 +425,10 @@ local function getInfoAboutItemsTouchedBySegment(self, x1,y1, x2,y2, filter)
     cell = cells[i]
     for item in pairs(cell.items) do
       if not visited[item] then
-        visited[item]  = true
+        visited[item] = true
         if (not filter or filter(item)) then
-          rect           = self.rects[item]
-          l,t,w,h        = rect.x,rect.y,rect.w,rect.h
+          rect = self.rects[item]
+          l,t,w,h = rect.x,rect.y,rect.w,rect.h
 
           ti1,ti2 = rect_getSegmentIntersectionIndices(l,t,w,h, x1,y1, x2,y2, 0, 1)
           if ti1 and ((0 < ti1 and ti1 < 1) or (0 < ti2 and ti2 < 1)) then
@@ -541,50 +557,30 @@ end
 --- Query methods
 
 function World:queryRect(x,y,w,h, filter)
-
   assertIsRect(x,y,w,h)
-
   local cl,ct,cw,ch = grid_toCellRect(self.cellSize, x,y,w,h)
-  local dictItemsInCellRect = getDictItemsInCellRect(self, cl,ct,cw,ch)
-
-  local items, len = {}, 0
-
-  local rect
-  for item,_ in pairs(dictItemsInCellRect) do
-    rect = self.rects[item]
-    if (not filter or filter(item))
-    and rect_isIntersecting(x,y,w,h, rect.x, rect.y, rect.w, rect.h)
-    then
-      len = len + 1
-      items[len] = item
-    end
-  end
-
-  return items, len
+  return queryItems(self, cl,ct,cw,ch, filter, function(item)
+    local rect = self.rects[item]
+    return rect_isIntersecting(x,y,w,h, rect.x, rect.y, rect.w, rect.h)
+  end)
 end
 
 function World:queryPoint(x,y, filter)
+  assertType('number', x, 'x')
+  assertType('number', y, 'y')
   local cx,cy = self:toCell(x,y)
-  local dictItemsInCellRect = getDictItemsInCellRect(self, cx,cy,1,1)
-
-  local items, len = {}, 0
-
-  local rect
-  for item,_ in pairs(dictItemsInCellRect) do
-    rect = self.rects[item]
-    if (not filter or filter(item))
-    and rect_containsPoint(rect.x, rect.y, rect.w, rect.h, x, y)
-    then
-      len = len + 1
-      items[len] = item
-    end
-  end
-
-  return items, len
+  return queryItems(self, cx,cy,1,1, filter, function(item)
+    local rect = self.rects[item]
+    return rect_containsPoint(rect.x, rect.y, rect.w, rect.h, x, y)
+  end)
 end
 
-function World:querySegment(x1, y1, x2, y2, filter)
-  local itemInfo, len = getInfoAboutItemsTouchedBySegment(self, x1, y1, x2, y2, filter)
+function World:querySegment(x1,y1, x2,y2, filter)
+  assertType('number', x1, 'x1')
+  assertType('number', y1, 'y1')
+  assertType('number', x2, 'x2')
+  assertType('number', y2, 'y2')
+  local itemInfo, len = getSegmentIntersections(self, x1,y1, x2,y2, filter)
   local items = {}
   for i=1, len do
     items[i] = itemInfo[i].item
@@ -592,14 +588,17 @@ function World:querySegment(x1, y1, x2, y2, filter)
   return items, len
 end
 
-function World:querySegmentWithCoords(x1, y1, x2, y2, filter)
-  local itemInfo, len = getInfoAboutItemsTouchedBySegment(self, x1, y1, x2, y2, filter)
+function World:querySegmentWithCoords(x1,y1, x2,y2, filter)
+  assertType('number', x1, 'x1')
+  assertType('number', y1, 'y1')
+  assertType('number', x2, 'x2')
+  assertType('number', y2, 'y2')
+  local itemInfo, len = getSegmentIntersections(self, x1,y1, x2,y2, filter)
   local dx, dy        = x2-x1, y2-y1
-  local info, ti1, ti2
   for i=1, len do
-    info  = itemInfo[i]
-    ti1   = info.ti1
-    ti2   = info.ti2
+    local info = itemInfo[i]
+    local ti1  = info.ti1
+    local ti2  = info.ti2
 
     info.weight  = nil
     info.x1      = x1 + dx * ti1
